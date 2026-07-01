@@ -1,1 +1,27 @@
+# Go build artifacts
+/msa
+bin/
+*.exe
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+coverage.out
+*.coverprofile
+
+# macOS metadata
 .DS_Store
+.AppleDouble
+.LSOverride
+Icon?
+._*
+.Spotlight-V100
+.Trashes
+.fseventsd
+
+# Vim backups and swap files
+*~
+.*~
+*.swp
+*.swo

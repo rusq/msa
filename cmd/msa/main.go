@@ -19,8 +19,7 @@ import (
 
 func init() {
 	base.CmdMsa.Commands = []*base.Command{
-		// Add commands here.
-		lix.CmdDoSomething, // remove this sample command, or update it to suit your needs.
+		lix.CmdLIX,
 	}
 }
 
@@ -35,7 +34,6 @@ func main() {
 	args := flag.Args()
 	if len(args) < 1 {
 		base.Usage()
-		// Usage terminates the program.
 		return
 	}
 	base.CmdName = args[0]
@@ -69,6 +67,7 @@ BigCmdLoop:
 				continue
 			}
 			if err := invoke(cmd, args); err != nil {
+				base.SetExitStatus(base.SGenericError)
 				msg := fmt.Sprintf("%03[1]d: %[2]s.", base.ExitStatus(), err)
 				slog.Error(msg)
 			}
@@ -91,7 +90,7 @@ func init() {
 
 func mainUsage() {
 	help.PrintUsage(os.Stderr, base.CmdMsa)
-	os.Exit(2)
+	os.Exit(int(base.SHelpRequested))
 }
 
 func invoke(cmd *base.Command, args []string) error {
@@ -105,7 +104,6 @@ func invoke(cmd *base.Command, args []string) error {
 		}
 	}
 
-	// maybe start trace
 	if err := initTrace(cfg.TraceFile); err != nil {
 		base.SetExitStatus(base.SGenericError)
 		return fmt.Errorf("failed to start trace: %s", err)
@@ -121,7 +119,7 @@ func invoke(cmd *base.Command, args []string) error {
 	if lg, err := initLog(cfg.LogFile, cfg.JsonHandler, cfg.Verbose); err != nil {
 		return err
 	} else {
-		lg.With("command", cmd.Name())
+		lg = lg.With("command", cmd.Name())
 		cfg.Log = lg
 	}
 
@@ -138,10 +136,8 @@ func parseFlags(cmd *base.Command, args []string) ([]string, error) {
 	return cmd.Flag.Args(), nil
 }
 
-// initTrace initialises the tracing.  If the filename is not empty, the file
-// will be opened, trace will write to that file.  Returns the stop function
-// that must be called in the deferred call.  If the error is returned the stop
-// function is nil.
+// initTrace initialises tracing when filename is not empty.
+// The trace file is closed at process exit after trace.Stop runs.
 func initTrace(filename string) error {
 	if filename == "" {
 		return nil
@@ -156,7 +152,7 @@ func initTrace(filename string) error {
 	if err := trace.Start(f); err != nil {
 		f.Close()
 		slog.Warn("failed to start trace", "err", err)
-		return nil
+		return err
 	}
 
 	stop := func() {
@@ -169,12 +165,8 @@ func initTrace(filename string) error {
 	return nil
 }
 
-// initLog initialises the logging and returns the context with the Logger. If the
-// filename is not empty, the file will be opened, and the logger output will
-// be switch to that file. Returns the initialised logger, stop function and
-// an error, if any. The stop function must be called in the deferred call, it
-// will close the log file, if it is open. If the error is returned the stop
-// function is nil.
+// initLog initialises logging. If filename is not empty, log output is written
+// to that file and the file is closed at process exit.
 func initLog(filename string, jsonHandler bool, verbose bool) (*slog.Logger, error) {
 	if verbose {
 		slog.SetLogLoggerLevel(slog.LevelDebug)

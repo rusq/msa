@@ -12,7 +12,7 @@ import (
 	"github.com/rusq/msa/cmd/msa/internal/runtime"
 )
 
-var CmdDoSomething = &base.Command{
+var CmdLIX = &base.Command{
 	UsageLine:  "msa lix [subcommand]",
 	Short:      "Login Items & eXtension",
 	PrintFlags: false,

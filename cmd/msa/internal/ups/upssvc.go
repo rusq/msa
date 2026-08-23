@@ -18,20 +18,22 @@ func (d *UPSDevice) String() string {
 	return d.Name + "@" + d.Host
 }
 
-func (s *UPSService) ListDevices(ctx context.Context, host string) ([]UPSDevice, error) {
+func (s *UPSService) Devices(ctx context.Context, host string) ([]UPSDevice, error) {
 	if host == "" {
 		host = "localhost"
 	}
 	command := exec.CommandContext(ctx, "upsc", "-l", host)
 	var buf bytes.Buffer
+	var errbuf bytes.Buffer
 	command.Stdout = &buf
-	command.Stderr = os.Stderr
+	command.Stderr = &errbuf
 	if err := command.Run(); err != nil {
+		os.Stderr.Write(errbuf.Bytes())
 		return nil, err
 	}
 	var devices []UPSDevice
-	lines := bytes.Split(buf.Bytes(), []byte{'\n'})
-	for _, line := range lines {
+	lines := bytes.SplitSeq(buf.Bytes(), []byte{'\n'})
+	for line := range lines {
 		if len(line) == 0 {
 			continue
 		}

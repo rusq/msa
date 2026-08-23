@@ -1,8 +1,10 @@
 package ups
 
 import (
+	"bytes"
 	"context"
 	"flag"
+	"fmt"
 	"os"
 	"os/exec"
 
@@ -39,7 +41,7 @@ func runList(ctx context.Context, cmd *base.Command, args []string) error {
 	}
 
 	var svc UPSService
-	devices, err := svc.ListDevices(ctx, host)
+	devices, err := svc.Devices(ctx, host)
 	if err != nil {
 		return err
 	}
@@ -51,21 +53,54 @@ func runList(ctx context.Context, cmd *base.Command, args []string) error {
 }
 
 var cmdStatus = &base.Command{
-	UsageLine:   "status",
-	Short:       "shows the status of a UPS device",
-	Long:        "",
-	Flag:        flag.FlagSet{},
-	CustomFlags: false,
-	FlagMask:    0,
-	PrintFlags:  false,
-	Run:         runStatus,
+	UsageLine:  "status",
+	Short:      "shows the status of a UPS device",
+	Long:       "",
+	PrintFlags: true,
+}
+
+func determineDevice(ctx context.Context, host string, args []string) (string, error) {
+	if len(args) > 0 {
+		return args[0], nil
+	}
+	if host == "" {
+		host = "localhost"
+	}
+
+	var svc UPSService
+	devs, err := svc.Devices(ctx, host)
+	if err != nil {
+		return "", err
+	}
+	if len(devs) == 0 {
+		return "", fmt.Errorf("no devices detected on host: %q", host)
+	}
+	if len(devs) > 1 {
+		return "", fmt.Errorf("multiple devices detected (num=%d), you need to specify the device name", len(devs))
+	}
+	return devs[0].String(), nil
+}
+
+var (
+	statusHost = cmdStatus.Flag.String("h", "", "`hostname` (default: localhost)")
+)
+
+func init() {
+	cmdStatus.Run = runStatus
 }
 
 func runStatus(ctx context.Context, cmd *base.Command, args []string) error {
-	command := exec.CommandContext(ctx, "upsc", "apc@localhost")
+	device, err := determineDevice(ctx, *statusHost, args)
+	if err != nil {
+		return err
+	}
+
+	command := exec.CommandContext(ctx, "upsc", device)
 	command.Stdout = os.Stdout
-	command.Stderr = os.Stderr
+	var errbuf bytes.Buffer
+	command.Stderr = &errbuf
 	if err := command.Run(); err != nil {
+		os.Stderr.Write(errbuf.Bytes())
 		return err
 	}
 	return nil

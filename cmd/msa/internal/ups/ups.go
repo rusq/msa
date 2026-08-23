@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"strings"
 
 	"github.com/rusq/msa/cmd/msa/internal/golang/base"
 )
@@ -61,7 +62,11 @@ var cmdStatus = &base.Command{
 
 func determineDevice(ctx context.Context, host string, args []string) (string, error) {
 	if len(args) > 0 {
-		return args[0], nil
+		device := args[0]
+		if host != "" && !strings.Contains(device, "@") {
+			device += "@" + host
+		}
+		return device, nil
 	}
 	if host == "" {
 		host = "localhost"

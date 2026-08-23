@@ -15,11 +15,13 @@ import (
 	"github.com/rusq/msa/cmd/msa/internal/golang/base"
 	"github.com/rusq/msa/cmd/msa/internal/golang/help"
 	"github.com/rusq/msa/cmd/msa/internal/lix"
+	"github.com/rusq/msa/cmd/msa/internal/ups"
 )
 
 func init() {
 	base.CmdMsa.Commands = []*base.Command{
 		lix.CmdLIX,
+		ups.CmdUPS,
 	}
 }
 

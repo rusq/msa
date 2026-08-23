@@ -12,6 +12,15 @@ import (
 	"github.com/rusq/msa/cmd/msa/internal/golang/base"
 )
 
+func TestUPSCommandRegistered(t *testing.T) {
+	for _, cmd := range base.CmdMsa.Commands {
+		if cmd.Name() == "ups" {
+			return
+		}
+	}
+	t.Fatal("ups command is not registered")
+}
+
 type captureHandler struct {
 	mu      *sync.Mutex
 	records *[]slog.Record

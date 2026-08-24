@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -40,6 +41,7 @@ func TestValidHost(t *testing.T) {
 }
 
 func TestReverseSSHExitOnForwardFailureOption(t *testing.T) {
+	stubLocalSSHPortDial(t, nil)
 	dir := t.TempDir()
 	recordFile := filepath.Join(dir, "args.txt")
 	writeSSHScript(t, dir, `printf '%s\n' "$@" > "$TEST_RECORD_FILE"
@@ -63,6 +65,7 @@ exit 0`)
 }
 
 func TestReverseSSHReturnsProcessFailureWithoutInput(t *testing.T) {
+	stubLocalSSHPortDial(t, nil)
 	dir := t.TempDir()
 	writeSSHScript(t, dir, "exit 17")
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -78,6 +81,7 @@ func TestReverseSSHReturnsProcessFailureWithoutInput(t *testing.T) {
 }
 
 func TestReverseSSHStopsWhenContextIsCanceled(t *testing.T) {
+	stubLocalSSHPortDial(t, nil)
 	dir := t.TempDir()
 	readyFile := filepath.Join(dir, "ready")
 	writeSSHScript(t, dir, "touch \"$TEST_READY_FILE\"\nwhile :; do read command; done")
@@ -106,12 +110,55 @@ func TestReverseSSHStopsWhenContextIsCanceled(t *testing.T) {
 	}
 }
 
+func TestReverseSSHRejectsUnavailableLocalPort(t *testing.T) {
+	stubLocalSSHPortDial(t, errors.New("connection refused"))
+	dir := t.TempDir()
+	marker := filepath.Join(dir, "started")
+	writeSSHScript(t, dir, "touch \"$TEST_STARTED_FILE\"")
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("TEST_STARTED_FILE", marker)
+
+	err := reverseSSHWithInput(context.Background(), "jumpbox", "22", "2222", strings.NewReader("\n"))
+	if err == nil || !strings.Contains(err.Error(), "not accepting connections") {
+		t.Fatalf("reverseSSHWithInput() error = %v; want unavailable local port error", err)
+	}
+	if _, statErr := os.Stat(marker); !os.IsNotExist(statErr) {
+		t.Fatalf("ssh process started despite unavailable local port: stat error = %v", statErr)
+	}
+}
+
+func TestCheckLocalSSHPort(t *testing.T) {
+	stubLocalSSHPortDial(t, nil)
+	if err := checkLocalSSHPort(context.Background(), "22"); err != nil {
+		t.Fatalf("checkLocalSSHPort(%q) error = %v", "22", err)
+	}
+
+	stubLocalSSHPortDial(t, errors.New("connection refused"))
+	if err := checkLocalSSHPort(context.Background(), "22"); err == nil {
+		t.Fatal("checkLocalSSHPort() succeeded for unavailable port")
+	}
+}
+
 func writeSSHScript(t *testing.T, dir, body string) {
 	t.Helper()
 	path := filepath.Join(dir, "ssh")
 	if err := os.WriteFile(path, []byte("#!/bin/sh\n"+body+"\n"), 0700); err != nil {
 		t.Fatalf("write fake ssh: %v", err)
 	}
+}
+
+func stubLocalSSHPortDial(t *testing.T, dialErr error) {
+	t.Helper()
+	previous := dialLocalSSHPort
+	dialLocalSSHPort = func(context.Context, string, string) (net.Conn, error) {
+		if dialErr != nil {
+			return nil, dialErr
+		}
+		client, server := net.Pipe()
+		_ = server.Close()
+		return client, nil
+	}
+	t.Cleanup(func() { dialLocalSSHPort = previous })
 }
 
 func waitForFile(t *testing.T, path string) {

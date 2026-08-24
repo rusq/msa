@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"runtime/trace"
 	"strings"
+	"time"
 
 	"github.com/rusq/msa/cmd/msa/internal/cfg"
 	"github.com/rusq/msa/cmd/msa/internal/golang/base"
@@ -51,6 +52,13 @@ func runReverseSSH(ctx context.Context, cmd *base.Command, args []string) error 
 
 var validPortRE = regexp.MustCompile("^[a-z0-9]+$")
 
+const localPortCheckTimeout = time.Second
+
+var dialLocalSSHPort = func(ctx context.Context, network, address string) (net.Conn, error) {
+	dialer := net.Dialer{Timeout: localPortCheckTimeout}
+	return dialer.DialContext(ctx, network, address)
+}
+
 func reverseSSH(ctx context.Context, jumphost, localPort, jumpboxPort string) error {
 	return reverseSSHWithInput(ctx, jumphost, localPort, jumpboxPort, os.Stdin)
 }
@@ -69,6 +77,9 @@ func reverseSSHWithInput(ctx context.Context, jumphost, localPort, jumpboxPort s
 	}
 	if !validHost(jumphost) {
 		return fmt.Errorf("illegal hostname: %q", jumphost)
+	}
+	if err := checkLocalSSHPort(ctx, localPort); err != nil {
+		return err
 	}
 
 	forwardExpr := fmt.Sprintf("%s:%s:%s", jumpboxPort, "localhost", localPort)
@@ -130,6 +141,17 @@ func reverseSSHWithInput(ctx context.Context, jumphost, localPort, jumpboxPort s
 	}
 	slog.InfoContext(ctx, "forwarding stopped, all ok")
 
+	return nil
+}
+
+func checkLocalSSHPort(ctx context.Context, port string) error {
+	conn, err := dialLocalSSHPort(ctx, "tcp", net.JoinHostPort("localhost", port))
+	if err != nil {
+		return fmt.Errorf("local SSH port %q is not accepting connections: %w", port, err)
+	}
+	if err := conn.Close(); err != nil {
+		return fmt.Errorf("close local SSH port check connection: %w", err)
+	}
 	return nil
 }
 

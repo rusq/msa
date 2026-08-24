@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/rusq/msa/cmd/msa/internal/cfg"
+	"github.com/rusq/msa/cmd/msa/internal/cmdssh"
 	"github.com/rusq/msa/cmd/msa/internal/golang/base"
 	"github.com/rusq/msa/cmd/msa/internal/golang/help"
 	"github.com/rusq/msa/cmd/msa/internal/lix"
@@ -22,6 +23,7 @@ func init() {
 	base.CmdMsa.Commands = []*base.Command{
 		lix.CmdLIX,
 		ups.CmdUPS,
+		cmdssh.CmdSSH,
 	}
 }
 

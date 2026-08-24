@@ -9,7 +9,7 @@ import (
 
 	"github.com/rusq/msa/cmd/msa/internal/cfg"
 	"github.com/rusq/msa/cmd/msa/internal/golang/base"
-	"github.com/rusq/msa/cmd/msa/internal/runtime"
+	"github.com/rusq/msa/cmd/msa/internal/runenv"
 )
 
 var CmdLIX = &base.Command{
@@ -34,7 +34,10 @@ var cmdLS = &base.Command{
 }
 
 func runLS(ctx context.Context, cmd *base.Command, args []string) error {
-	s := runtime.Sudo(cfg.NeedSudo)
+	// if runtime.GOOS != "darwin" {
+	// 	return errors.New("unsupported on this OS")
+	// }
+	s := runenv.Sudo(cfg.NeedSudo)
 	if len(args) == 0 {
 		return s.Run(ctx, "sfltool", "dumpbtm")
 	}

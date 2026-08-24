@@ -88,7 +88,9 @@ func reverseSSHWithInput(ctx context.Context, jumphost, localPort, jumpboxPort s
 		return fmt.Errorf("failed to start the process: %w", err)
 	}
 	slog.InfoContext(ctx, "ssh command started", "PID", cmd.Process.Pid)
-	slog.InfoContext(ctx, "SSH forwarding started, press enter to terminate")
+	slog.InfoContext(ctx, "SSH forwarding started, press enter to terminate.", "jumpbox", jumphost)
+	slog.InfoContext(ctx, "To connect to this host from the jumpbox use the following command on jumpbox:")
+	slog.InfoContext(ctx, fmt.Sprintf("ssh -p %s <your_user>@localhost", jumpboxPort))
 
 	waitCh := make(chan error, 1)
 	go func() {

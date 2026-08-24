@@ -2,9 +2,11 @@ package lix
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"regexp"
+	"runtime"
 	"strings"
 
 	"github.com/rusq/msa/cmd/msa/internal/cfg"
@@ -34,9 +36,9 @@ var cmdLS = &base.Command{
 }
 
 func runLS(ctx context.Context, cmd *base.Command, args []string) error {
-	// if runtime.GOOS != "darwin" {
-	// 	return errors.New("unsupported on this OS")
-	// }
+	if runtime.GOOS != "darwin" {
+		return errors.New("unsupported on this OS")
+	}
 	s := runenv.Sudo(cfg.NeedSudo)
 	if len(args) == 0 {
 		return s.Run(ctx, "sfltool", "dumpbtm")

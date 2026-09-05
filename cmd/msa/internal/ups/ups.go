@@ -20,7 +20,7 @@ var CmdUPS = &base.Command{
 	CustomFlags: false,
 	FlagMask:    0,
 	PrintFlags:  false,
-	Commands:    []*base.Command{cmdList, cmdStatus},
+	Commands:    []*base.Command{cmdList, cmdStatus, cmdRestart},
 }
 
 var cmdList = &base.Command{
@@ -101,6 +101,27 @@ func runStatus(ctx context.Context, cmd *base.Command, args []string) error {
 	}
 
 	command := exec.CommandContext(ctx, "upsc", device)
+	command.Stdout = os.Stdout
+	var errbuf bytes.Buffer
+	command.Stderr = &errbuf
+	if err := command.Run(); err != nil {
+		os.Stderr.Write(errbuf.Bytes())
+		return err
+	}
+	return nil
+}
+
+var cmdRestart = &base.Command{
+	UsageLine:  "restart",
+	Short:      "restarts a UPS driver",
+	Long:       "",
+	PrintFlags: true,
+	Run:        runRestart,
+}
+
+func runRestart(ctx context.Context, cmd *base.Command, args []string) error {
+	// sudo upsdrvctl start
+	command := exec.CommandContext(ctx, "upsdrvctl", "start") // let the user run sudo if needed
 	command.Stdout = os.Stdout
 	var errbuf bytes.Buffer
 	command.Stderr = &errbuf
